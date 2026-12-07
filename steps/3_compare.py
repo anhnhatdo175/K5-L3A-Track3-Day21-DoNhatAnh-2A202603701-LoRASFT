@@ -36,6 +36,7 @@ ap.add_argument("--limit", type=int, help="first N dev tasks per contract")
 ap.add_argument("--many", action="store_true", help="also run many-shot (3 × examples): slower, longer prompts")
 ap.add_argument("--label", default="live", choices=["live", "recorded"])
 ap.add_argument("--batch", type=int, default=16)
+ap.add_argument("--resume", action="store_true", help="reuse completed run files matching this evaluation")
 # free track
 ap.add_argument("--bench", help="free track: your benchmark (JSONL / .py / hf:…) → compare on it instead of LogiX")
 ap.add_argument("--data", help="free track: training data, for the base's few-shot examples (default data/custom/train.jsonl)")
@@ -62,10 +63,28 @@ for mode in ["zero", "few"] + (["many"] if a.many else []):
 runs.append(("base", other, "few", base))
 results = []
 for who, c, mode, be in runs:
+    name = f"{who}-{c}-{mode}"
+    out = ROOT / "results" / f"{name}.json"
+    expected_ids = sorted(t["task_id"] for t in pick(c))
+    if a.resume and out.exists():
+        cached = json.loads(out.read_text(encoding="utf-8"))
+        matches = (
+            cached.get("contract") == c
+            and cached.get("mode") == mode
+            and cached.get("task_ids") == expected_ids
+            and cached.get("k") == a.k
+            and cached.get("temperature") == a.temperature
+            and cached.get("label") == "live"
+            and cached.get("backend") == be.name
+        )
+        if matches:
+            print(f"reuse completed run: {name}")
+            results.append(cached)
+            continue
     banner(f"{who} · {c} · {mode}")
     r = evaluate.run(be, pick(c), c, mode=mode, k=a.k, temperature=a.temperature, batch_size=a.batch, label="live")
-    r["name"] = f"{who}-{c}-{mode}"
-    evaluate.save(r, r["name"])
+    r["name"] = name
+    evaluate.save(r, name)
     results.append(r)
 # free the base model completely before loading the adapted one (runs/be still pointed at it)
 runs.clear()
@@ -81,13 +100,31 @@ except ImportError:
 
 adapted = HFBackend(adapter=str(ROOT / a.adapter))
 for c, mode in ((a.trained, "zero"), (other, "few")):
+    name = f"adapted-{c}-{mode}"
+    out = ROOT / "results" / f"{name}.json"
+    expected_ids = sorted(t["task_id"] for t in pick(c))
+    if a.resume and out.exists():
+        cached = json.loads(out.read_text(encoding="utf-8"))
+        matches = (
+            cached.get("contract") == c
+            and cached.get("mode") == mode
+            and cached.get("task_ids") == expected_ids
+            and cached.get("k") == a.k
+            and cached.get("temperature") == a.temperature
+            and cached.get("label") == a.label
+            and cached.get("adapter") == a.adapter
+        )
+        if matches:
+            print(f"reuse completed run: {name}")
+            results.append(cached)
+            continue
     banner(f"adapted · {c} · {mode}")
     r = evaluate.run(adapted, pick(c), c, mode=mode, k=a.k, temperature=a.temperature, batch_size=a.batch, label=a.label)
-    r["name"] = f"adapted-{c}-{mode}"
+    r["name"] = name
     r["adapter"] = a.adapter
     r["adapter_origin"] = "instructor" if a.label == "recorded" else "student"
     r["evaluation"] = "live"
-    evaluate.save(r, r["name"])
+    evaluate.save(r, name)
     results.append(r)
 
 best = max((r for r in results if r["name"].startswith("base") and r["contract"] == a.trained), key=lambda r: r["pass_k"])

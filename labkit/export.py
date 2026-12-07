@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from .data import ROOT
@@ -30,7 +31,7 @@ def merge(adapter_dir: str, out_dir: str, model_id: str = "Qwen/Qwen3-0.6B") -> 
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    base = AutoModelForCausalLM.from_pretrained(model_id, dtype=torch.float16)
+    base = AutoModelForCausalLM.from_pretrained(model_id, dtype=torch.float16, use_kernels=False)
     model = PeftModel.from_pretrained(base, str(ROOT / adapter_dir)).merge_and_unload()
     out = ROOT / out_dir
     model.save_pretrained(out, safe_serialization=True)
@@ -62,8 +63,32 @@ def fetch_converter(dest: Path | None = None) -> Path:
 
 
 def fetch_binaries() -> dict:
-    """Linux/Colab: download the prebuilt CPU build of the pinned tag (no compile)."""
-    if platform.system() != "Linux":
+    """Download the pinned llama.cpp build for Linux or Windows (no compile)."""
+    system = platform.system()
+    if system == "Windows":
+        dest = ROOT / ".llama-bin"
+        dest.mkdir(exist_ok=True)
+        if not list(dest.rglob("llama-server.exe")) or not list(dest.rglob("llama-quantize.exe")):
+            archives = [
+                (f"llama-{LLAMA_TAG}-bin-win-cuda-12.4-x64.zip",
+                 f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/"
+                 f"llama-{LLAMA_TAG}-bin-win-cuda-12.4-x64.zip"),
+                (f"cudart-llama-bin-win-cuda-12.4-x64.zip",
+                 f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/"
+                 "cudart-llama-bin-win-cuda-12.4-x64.zip"),
+            ]
+            for filename, url in archives:
+                archive = dest / filename
+                if not archive.exists():
+                    print(f"downloading {url}")
+                    urllib.request.urlretrieve(url, archive)
+                with zipfile.ZipFile(archive) as zf:
+                    zf.extractall(dest)
+        exe = {p.stem: str(p) for p in dest.rglob("llama-*.exe") if p.is_file()}
+        dll_dirs = {str(p.parent) for p in dest.rglob("*.dll") if p.is_file()}
+        os.environ["PATH"] = os.pathsep.join([*dll_dirs, os.environ.get("PATH", "")])
+        return {"quantize": exe.get("llama-quantize"), "server": exe.get("llama-server")}
+    if system != "Linux":
         raise RuntimeError("on macOS: `brew install llama.cpp` (ships llama-quantize and llama-server)")
     dest = ROOT / ".llama-bin"
     if not list(dest.rglob("llama-server")):

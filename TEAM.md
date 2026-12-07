@@ -1,27 +1,17 @@
 # LAB 21 · Nhóm
 
-Tên nhóm: [điền] · Lớp: [L3A / L3B] · Repo: [điền tên repo theo SUBMISSION.md]
+Tên nhóm: DoNhatAnh (cá nhân) · Lớp: L3A · Repo: K5-L3A-Track3-Day21-DoNhatAnh-2A202603701-LoRASFT
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | [điền] (trưởng nhóm) | [điền] | [điền] | [có / chưa] |
-| 2 | [điền] | [điền] | [điền] | [có / chưa] |
-| 3 | [điền] | [điền] | [điền] | [có / chưa] |
-
-Nhóm 1 người chỉ cần điền dòng 1. Xoá các dòng không dùng.
+| 1 | DoNhatAnh (cá nhân) | 2A202603701 | Cá nhân | có |
 
 # Cá nhân
 
 Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (không dấu).
 
-## NguyenVanA-2201234
+## DoNhatAnh-2A202603701
 
-- Checkpoint đã làm: [CP1 / CP2 / CP3 / CP4]
-- Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
-
-## HoVaTen-MSSV
-
-- Checkpoint đã làm: [điền]
-- Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
+- Checkpoint đã làm: CP1–CP4
+- Đã làm gì: Chạy mask audit, train LoRA, so sánh live trên cùng 20 dev task mỗi contract (k=3) và export/đánh giá lại GGUF trên RTX 3050 Ti.
+- Đóng góp: 100%
